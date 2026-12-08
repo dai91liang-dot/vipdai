@@ -1,1 +1,1 @@
-vless://f6281504-db69-4bab-a539-4e162cebaedd@sg-sgp05.altare.global:27945?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.microsoft.com&fp=chrome&pbk=hx89g28kwft2yvS0x1pJugh2f8hXrdIcRL4EeX6k-w4&sid=fbcd7b4f&type=tcp#Altare-SG
+vless://047fc958-eb41-407c-bd62-7c136246d385@sg-sgp05.altare.global:28937?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.microsoft.com&fp=chrome&pbk=6vbCA0Tjf8a1KxE4LRJo7Mor25nKefV3cggLZOARQRM&sid=4e2613be&type=tcp#Altare-SG
