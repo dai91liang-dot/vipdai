@@ -1,5 +1,5 @@
 #!/bin/sh
-# homeproxy_guard.sh v1.1 (v1 + zero-count fix: grep -c already prints 0)
+# homeproxy_guard.sh v1.2 (v1.1 + MIN_URLS 3->2: user intentionally keeps 2 subscriptions)
 #
 # Guards against subscription nodes vanishing as a batch.
 # Seen 2026-12-11: all airport SJC/HKG/SIN/LAX nodes were gone
@@ -31,7 +31,7 @@ LOCK=${LOCK:-/tmp/homeproxy_guard.lock}
 BEFORE=${BEFORE:-/mnt/data/homeproxy.before-guard}
 MIN_AIRPORT=8
 MIN_TOTAL=220
-MIN_URLS=3
+MIN_URLS=2
 UPDATE_COOLDOWN=21600
 
 if [ -f "$LOG" ]; then

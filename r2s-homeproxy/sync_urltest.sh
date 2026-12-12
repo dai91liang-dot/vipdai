@@ -1,5 +1,12 @@
 #!/bin/sh
-# sync_urltest.sh v9.6 (v9.5 + skip while subscription update runs)
+# sync_urltest.sh v9.7 (v9.6 + discovery slot)
+# v9.7 vs v9.6: the last group slot rotates through untested
+# carrier/airport-label nodes (probe score 0). Seen 2026-12-12:
+# a healthy airport variant was never probed because slow but
+# measured free nodes occupied every slot; manual insertion
+# found it at 4.7 Mbps. Top TOP_N-1 still rank by speed; a
+# discovery node that measures well enters the ranked slots,
+# one that fails/slows drops out and the next untested rotates in.
 # v9.5  (ASCII only, space indent, no tabs)
 #
 # v9.5 vs v9.4 (self-heal only):
@@ -349,7 +356,28 @@ if [ "$N_COUNT" -gt "$TOP_N" ]; then
             RANKED="$RANKED
 $SPD $n"
         done
-        TOP_LIST=$(echo "$RANKED" | sed '/^$/d' | sort -k1,1 -nr | head -n "$TOP_N" | awk '{print $2}' | tr '\n' ' ')
+        SORTED=$(echo "$RANKED" | sed '/^$/d' | sort -k1,1 -nr)
+        MAIN_N=$((TOP_N - 1))
+        TOP_LIST=$(echo "$SORTED" | head -n "$MAIN_N" | awk '{print $2}' | tr '\n' ' ')
+        TOP_LIST="$(echo $TOP_LIST)"
+        # discovery slot: first untested carrier/airport node
+        DISC=""
+        for n in $NODE_LIST; do
+            case " $TOP_LIST " in *" $n "*) continue ;; esac
+            LBL=$(uci -q get $CONFIG.$n.label)
+            SPD=$(get_speed "$LBL")
+            if [ "$SPD" = "0" ] && echo "$LBL" | grep -qiE '^(电信|移动|联通)-|(SJC|HKG|SIN|LAX|FRA)'; then
+                DISC=$n
+                break
+            fi
+        done
+        if [ -n "$DISC" ]; then
+            TOP_LIST="$TOP_LIST $DISC"
+            log "[prune] discovery slot: $(uci -q get $CONFIG.$DISC.label) (untested)"
+        else
+            FIFTH=$(echo "$SORTED" | sed -n "${TOP_N}p" | awk '{print $2}')
+            [ -n "$FIFTH" ] && TOP_LIST="$TOP_LIST $FIFTH"
+        fi
         TOP_LIST="$(echo $TOP_LIST)"
         if [ -n "$TOP_LIST" ]; then
             DROPPED=$((N_COUNT - TOP_N))
