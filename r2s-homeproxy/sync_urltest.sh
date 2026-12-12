@@ -1,5 +1,10 @@
 #!/bin/sh
-# sync_urltest.sh v9.7 (v9.6 + discovery slot)
+# sync_urltest.sh v9.8 (v9.7 + airport-first ranked slots)
+# v9.8 vs v9.7: if any carrier/airport node measures >= 3 Mbps,
+# ranked slots take airport nodes only, so urlTest cannot hop
+# between airport and free-node exits (seen 2026-12-12: exit IP
+# flipped Singapore -> Milan within minutes). Free nodes fill
+# ranked slots only when no airport node reaches 3 Mbps.
 # v9.7 vs v9.6: the last group slot rotates through untested
 # carrier/airport-label nodes (probe score 0). Seen 2026-12-12:
 # a healthy airport variant was never probed because slow but
@@ -358,7 +363,36 @@ $SPD $n"
         done
         SORTED=$(echo "$RANKED" | sed '/^$/d' | sort -k1,1 -nr)
         MAIN_N=$((TOP_N - 1))
-        TOP_LIST=$(echo "$SORTED" | head -n "$MAIN_N" | awk '{print $2}' | tr '\n' ' ')
+        # airport-first: best airport score decides the mode
+        BEST_AIRPORT=0
+        for n in $NODE_LIST; do
+            LBL=$(uci -q get $CONFIG.$n.label)
+            if echo "$LBL" | grep -qiE '^(电信|移动|联通)-|(SJC|HKG|SIN|LAX|FRA)'; then
+                SPD=$(get_speed "$LBL")
+                BEST_AIRPORT=$(awk -v a="$BEST_AIRPORT" -v b="$SPD" 'BEGIN{print (b>a)?b:a}')
+            fi
+        done
+        TOP_LIST=""
+        PICKED=0
+        if awk -v b="$BEST_AIRPORT" 'BEGIN{exit !(b>=3)}'; then
+            log "[prune] airport-first mode (best airport $BEST_AIRPORT Mbps)"
+            for n in $(echo "$SORTED" | awk '{print $2}'); do
+                [ "$PICKED" -ge "$MAIN_N" ] && break
+                LBL=$(uci -q get $CONFIG.$n.label)
+                if echo "$LBL" | grep -qiE '^(电信|移动|联通)-|(SJC|HKG|SIN|LAX|FRA)'; then
+                    TOP_LIST="$TOP_LIST $n"
+                    PICKED=$((PICKED + 1))
+                fi
+            done
+        fi
+        if [ "$PICKED" -lt "$MAIN_N" ]; then
+            for n in $(echo "$SORTED" | awk '{print $2}'); do
+                [ "$PICKED" -ge "$MAIN_N" ] && break
+                case " $TOP_LIST " in *" $n "*) continue ;; esac
+                TOP_LIST="$TOP_LIST $n"
+                PICKED=$((PICKED + 1))
+            done
+        fi
         TOP_LIST="$(echo $TOP_LIST)"
         # discovery slot: first untested carrier/airport node
         DISC=""
@@ -375,8 +409,17 @@ $SPD $n"
             TOP_LIST="$TOP_LIST $DISC"
             log "[prune] discovery slot: $(uci -q get $CONFIG.$DISC.label) (untested)"
         else
-            FIFTH=$(echo "$SORTED" | sed -n "${TOP_N}p" | awk '{print $2}')
-            [ -n "$FIFTH" ] && TOP_LIST="$TOP_LIST $FIFTH"
+            # no untested airport node: fill 5th slot, airport-only
+            # when in airport-first mode
+            for n in $(echo "$SORTED" | awk '{print $2}'); do
+                case " $TOP_LIST " in *" $n "*) continue ;; esac
+                if awk -v b="$BEST_AIRPORT" 'BEGIN{exit !(b>=3)}'; then
+                    LBL=$(uci -q get $CONFIG.$n.label)
+                    echo "$LBL" | grep -qiE '^(电信|移动|联通)-|(SJC|HKG|SIN|LAX|FRA)' || continue
+                fi
+                TOP_LIST="$TOP_LIST $n"
+                break
+            done
         fi
         TOP_LIST="$(echo $TOP_LIST)"
         if [ -n "$TOP_LIST" ]; then
