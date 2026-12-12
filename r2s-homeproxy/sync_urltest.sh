@@ -1,5 +1,10 @@
 #!/bin/sh
-# sync_urltest.sh v9.8 (v9.7 + airport-first ranked slots)
+# sync_urltest.sh v9.10 (v9.9 + correct group count in log)
+# v9.9 vs v9.8: in airport-first mode ranked slots take only
+# airport nodes measuring >= 1 Mbps and the group may hold fewer
+# than TOP_N. Filling with near-dead airport nodes let urlTest
+# (latency-only) pick a low-latency dead node: generate_204 took
+# 0.9s on 2026-12-12 while the one good node measured 4.9 Mbps.
 # v9.8 vs v9.7: if any carrier/airport node measures >= 3 Mbps,
 # ranked slots take airport nodes only, so urlTest cannot hop
 # between airport and free-node exits (seen 2026-12-12: exit IP
@@ -380,12 +385,17 @@ $SPD $n"
                 [ "$PICKED" -ge "$MAIN_N" ] && break
                 LBL=$(uci -q get $CONFIG.$n.label)
                 if echo "$LBL" | grep -qiE '^(电信|移动|联通)-|(SJC|HKG|SIN|LAX|FRA)'; then
-                    TOP_LIST="$TOP_LIST $n"
-                    PICKED=$((PICKED + 1))
+                    SPD=$(get_speed "$LBL")
+                    if awk -v b="$SPD" 'BEGIN{exit !(b>=1)}'; then
+                        TOP_LIST="$TOP_LIST $n"
+                        PICKED=$((PICKED + 1))
+                    fi
                 fi
             done
         fi
-        if [ "$PICKED" -lt "$MAIN_N" ]; then
+        # fill ranked slots only outside airport-first mode; in
+        # airport-first mode a short group beats filler dead nodes
+        if [ "$PICKED" -lt "$MAIN_N" ] && awk -v b="$BEST_AIRPORT" 'BEGIN{exit !(b<3)}'; then
             for n in $(echo "$SORTED" | awk '{print $2}'); do
                 [ "$PICKED" -ge "$MAIN_N" ] && break
                 case " $TOP_LIST " in *" $n "*) continue ;; esac
@@ -416,6 +426,8 @@ $SPD $n"
                 if awk -v b="$BEST_AIRPORT" 'BEGIN{exit !(b>=3)}'; then
                     LBL=$(uci -q get $CONFIG.$n.label)
                     echo "$LBL" | grep -qiE '^(电信|移动|联通)-|(SJC|HKG|SIN|LAX|FRA)' || continue
+                    SPD=$(get_speed "$LBL")
+                    awk -v b="$SPD" 'BEGIN{exit !(b>=1)}' || continue
                 fi
                 TOP_LIST="$TOP_LIST $n"
                 break
@@ -423,15 +435,16 @@ $SPD $n"
         fi
         TOP_LIST="$(echo $TOP_LIST)"
         if [ -n "$TOP_LIST" ]; then
-            DROPPED=$((N_COUNT - TOP_N))
-            log "[prune] keeping top $TOP_N by avg probe speed (last 3 runs, dropped $DROPPED):"
+            KEPT=$(echo $TOP_LIST | wc -w)
+            DROPPED=$((N_COUNT - KEPT))
+            log "[prune] keeping $KEPT by avg probe speed (last 3 runs, dropped $DROPPED):"
             for n in $TOP_LIST; do
                 LBL=$(uci -q get $CONFIG.$n.label)
                 SPD=$(get_speed "$LBL")
                 log "  keep $LBL ($SPD Mbps)"
             done
             NODE_LIST="$TOP_LIST"
-            N_COUNT=$TOP_N
+            N_COUNT=$KEPT
         else
             log "[prune] ranking failed, keeping all $N_COUNT nodes"
         fi
