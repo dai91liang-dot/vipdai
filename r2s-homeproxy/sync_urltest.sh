@@ -1,5 +1,10 @@
 #!/bin/sh
-# sync_urltest.sh v9.10 (v9.9 + correct group count in log)
+# sync_urltest.sh v9.11 (v9.10 + set compare, no restart on reorder)
+# v9.11 vs v9.10: compare group membership as a set. Ranking
+# order flips every probe cycle as scores wobble, and the old
+# order-sensitive compare rewrote the list and restarted
+# HomeProxy every 30 min even with identical members (21 writes
+# on 2026-12-13), dropping live connections each time.
 # v9.9 vs v9.8: in airport-first mode ranked slots take only
 # airport nodes measuring >= 1 Mbps and the group may hold fewer
 # than TOP_N. Filling with near-dead airport nodes let urlTest
@@ -498,7 +503,11 @@ fi
 CUR="$(uci -q get $CONFIG.$SECTION.$OPT | tr '\n' ' ')"
 CUR="$(echo $CUR)"
 
-if [ "$CUR" = "$NODE_LIST" ]; then
+CUR_SET=$(echo $CUR | tr ' ' '\n' | sort | tr '\n' ' ')
+CUR_SET="$(echo $CUR_SET)"
+NEW_SET=$(echo $NODE_LIST | tr ' ' '\n' | sort | tr '\n' ' ')
+NEW_SET="$(echo $NEW_SET)"
+if [ "$CUR_SET" = "$NEW_SET" ]; then
     log "[3/3] list already in sync ($N_COUNT nodes)"
     if [ "$DELETED" -gt 0 ] || [ "$REPAIRED" -eq 1 ] || \
        [ ! -f "$SBJSON" ] || ! pgrep -f sing-box >/dev/null 2>&1; then
