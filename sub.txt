@@ -1,1 +1,1 @@
-vless://047fc958-eb41-407c-bd62-7c136246d385@sg-sgp05.altare.global:28937?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.microsoft.com&fp=chrome&pbk=6vbCA0Tjf8a1KxE4LRJo7Mor25nKefV3cggLZOARQRM&sid=4e2613be&type=tcp#Altare-SG
+vless://bf8f29e4-27c7-47b8-8f1c-f3e2227bc74b@altare.vipdai.de5.net:443?encryption=none&security=tls&sni=altare.vipdai.de5.net&fp=chrome&type=ws&host=altare.vipdai.de5.net&path=%2Faltare-6ab26d3df681126e#Altare-SG-CF
