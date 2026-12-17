@@ -1,5 +1,10 @@
 #!/bin/sh
-# probe_nodes.sh v7.3 (v7.2 + skip while subscription update runs)
+# probe_nodes.sh v7.4 (v7.3 + all-skip self-heal)
+# v7.4 vs v7.3: when every group node is skipped (no outbound
+# in the generated config) and none measured ok/fail, run sync
+# once. 2026-12-17 this state lasted 04:30-13:00 because skip
+# never triggered sync; sync v9.12 detects the missing
+# outbounds and restarts the service to regenerate the config.
 # v7.2  (ASCII only, space indent, no tabs)
 #
 # v7.2 vs v7.1 (slow is not dead):
@@ -37,7 +42,7 @@
 #
 # v6 vs v5:
 #   Cloady exemption. The user's own Cloady app node ("Cloady", the
-#   <self-hosted backup, hostname redacted> backup) is stable at
+#   <redacted>.cloady.io backup) is stable at
 #   ~4.5 Mbps but v5's 5 Mbps floor would blacklist it for being
 #   0.3 Mbps short - and it is the only node independent of the
 #   airport subscription (HKG and FRA nodes already vanished from it).
@@ -411,7 +416,10 @@ for n in $NODES; do
 done
 
 log "probe done: ok=$OK fail=$FAIL skip=$SKIP"
-if [ "$CHANGED" -eq 1 ]; then
+if [ "$OK" -eq 0 ] && [ "$FAIL" -eq 0 ] && [ "$SKIP" -gt 0 ]; then
+    log "[heal] all nodes skipped, running sync_urltest.sh"
+    /usr/bin/sync_urltest.sh
+elif [ "$CHANGED" -eq 1 ]; then
     log "[sync] blacklist or ranking changed, running sync_urltest.sh"
     /usr/bin/sync_urltest.sh
 fi

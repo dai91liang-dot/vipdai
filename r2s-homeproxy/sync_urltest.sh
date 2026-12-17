@@ -1,5 +1,12 @@
 #!/bin/sh
-# sync_urltest.sh v9.11 (v9.10 + set compare, no restart on reorder)
+# sync_urltest.sh v9.12 (v9.11 + outbound presence check)
+# v9.12 vs v9.11: verify every group member has an outbound in
+# the generated sing-box config. 2026-12-17 04:15 sync wrote a
+# new group after the subscription update but the config held
+# no outbounds for those nodes; process and JSON existed, so
+# the old checks passed and the proxy stayed dead until a
+# manual LuCI save at 13:03. Missing outbound now forces a
+# restart, and restart verifies outbounds before reporting ok.
 # v9.11 vs v9.10: compare group membership as a set. Ranking
 # order flips every probe cycle as scores wobble, and the old
 # order-sensitive compare rewrote the list and restarted
@@ -203,6 +210,21 @@ restart_homeproxy() {
         log "[error] homeproxy did not come back (config or process missing)"
         return 1
     fi
+    for n in $NODE_LIST; do
+        if ! grep -q "cfg-$n-out" "$SBJSON"; then
+            log "[error] outbound cfg-$n-out missing after restart"
+            return 1
+        fi
+    done
+    return 0
+}
+
+# 0 = every group member has an outbound in the generated config
+outbounds_ok() {
+    [ -f "$SBJSON" ] || return 1
+    for n in $NODE_LIST; do
+        grep -q "cfg-$n-out" "$SBJSON" || return 1
+    done
     return 0
 }
 
@@ -510,7 +532,8 @@ NEW_SET="$(echo $NEW_SET)"
 if [ "$CUR_SET" = "$NEW_SET" ]; then
     log "[3/3] list already in sync ($N_COUNT nodes)"
     if [ "$DELETED" -gt 0 ] || [ "$REPAIRED" -eq 1 ] || \
-       [ ! -f "$SBJSON" ] || ! pgrep -f sing-box >/dev/null 2>&1; then
+       [ ! -f "$SBJSON" ] || ! pgrep -f sing-box >/dev/null 2>&1 || \
+       ! outbounds_ok; then
         log "      but service needs restart (deleted=$DELETED repaired=$REPAIRED)"
         restart_homeproxy || exit 1
     fi
