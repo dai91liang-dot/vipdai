@@ -10,8 +10,15 @@ const OUT = '/www/ikun-sub.txt';
 
 function readfile(p) { let f = open(p, 'r'); if (!f) return null; let s = f.read('all'); f.close(); return s; }
 function b64(s) {
-    let p = popen("printf '%s' " + "'" + replace(s, "'", "'\\''") + "' | base64 | tr -d '\\n'", 'r');
-    let out = p.read('all'); p.close(); return trim(out);
+    const T = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    let out = '';
+    for (let i = 0; i < length(s); i += 3) {
+        let a = ord(s, i), b = i + 1 < length(s) ? ord(s, i + 1) : 0, c = i + 2 < length(s) ? ord(s, i + 2) : 0;
+        out += substr(T, a >> 2, 1) + substr(T, ((a & 3) << 4) | (b >> 4), 1);
+        out += i + 1 < length(s) ? substr(T, ((b & 15) << 2) | (c >> 6), 1) : '=';
+        out += i + 2 < length(s) ? substr(T, c & 63, 1) : '=';
+    }
+    return out;
 }
 function field(line, key) {
     let m = match(line, regexp(key + ': ([^,}]+)'));
