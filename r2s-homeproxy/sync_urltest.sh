@@ -1,5 +1,13 @@
 #!/bin/sh
-# sync_urltest.sh v9.12 (v9.11 + outbound presence check)
+# sync_urltest.sh v9.13 (v9.12 + minimum group size 3)
+# v9.13 vs v9.12: group holds at least 3 nodes. The v9.9
+# no-filler rule could shrink the group to 1 airport node;
+# 2026-12-29 evening that single SJC node fell to 0.9 Mbps
+# at peak and the whole LAN stalled (ok=0 21:35-22:37).
+# If ranked+discovery picks fewer than 3, fill with the
+# next-best airport nodes regardless of speed (sorted order
+# prefers slow-but-alive over page-fail), then any node
+# scoring >= 0. Never fill with negative-score free nodes.
 # v9.12 vs v9.11: verify every group member has an outbound in
 # the generated sing-box config. 2026-12-17 04:15 sync wrote a
 # new group after the subscription update but the config held
@@ -458,6 +466,33 @@ $SPD $n"
                 fi
                 TOP_LIST="$TOP_LIST $n"
                 break
+            done
+        fi
+        TOP_LIST="$(echo $TOP_LIST)"
+        # v9.13 minimum group size 3: fill with next-best airport
+        # nodes regardless of speed, then any node scoring >= 0
+        KEPT_N=$(echo $TOP_LIST | wc -w)
+        if [ "$KEPT_N" -lt 3 ]; then
+            for n in $(echo "$SORTED" | awk '{print $2}'); do
+                [ "$KEPT_N" -ge 3 ] && break
+                case " $TOP_LIST " in *" $n "*) continue ;; esac
+                LBL=$(uci -q get $CONFIG.$n.label)
+                echo "$LBL" | grep -qiE '^(电信|移动|联通)-|(SJC|HKG|SIN|LAX|FRA)' || continue
+                TOP_LIST="$TOP_LIST $n"
+                KEPT_N=$((KEPT_N + 1))
+                log "[prune] min-group fill (airport): $LBL"
+            done
+        fi
+        if [ "$KEPT_N" -lt 3 ]; then
+            for n in $(echo "$SORTED" | awk '{print $2}'); do
+                [ "$KEPT_N" -ge 3 ] && break
+                case " $TOP_LIST " in *" $n "*) continue ;; esac
+                LBL=$(uci -q get $CONFIG.$n.label)
+                SPD=$(get_speed "$LBL")
+                awk -v b="$SPD" 'BEGIN{exit !(b>=0)}' || continue
+                TOP_LIST="$TOP_LIST $n"
+                KEPT_N=$((KEPT_N + 1))
+                log "[prune] min-group fill (any): $LBL"
             done
         fi
         TOP_LIST="$(echo $TOP_LIST)"
