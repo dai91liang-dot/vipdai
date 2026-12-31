@@ -1,5 +1,12 @@
 #!/bin/sh
-# sync_urltest.sh v9.14 (v9.13 + permanent Altare backup seat)
+# sync_urltest.sh v9.15 (v9.14 + Altare exempt from blacklist)
+# v9.15 vs v9.14: Altare-SG-CF ignores the blacklist. Its
+# probe page-fetch failed twice from the router (2026-12-28,
+# 2026-12-31) though the CF hostname answers direct (404 in
+# 2.5s) and the node verified from phone/overseas; blacklist
+# removed it from candidates and the backup seat vanished.
+# Seat stays; urlTest generate_204 decides if it ever carries
+# traffic, so a dead seat is harmless.
 # v9.14 vs v9.13: node labelled Altare-SG-CF always holds a
 # group seat (group may reach TOP_N+1). Airport nodes collapse
 # together at evening peak (2026-12-29/30 21:35-22:37 ok=0,
@@ -356,7 +363,7 @@ handle_node() {
     label="$(config_get "$1" label "")"
 
     for b in $BL_BLOCK; do
-        if [ "$1" = "$b" ]; then
+        if [ "$label" != "Altare-SG-CF" ] && [ "$1" = "$b" ]; then
             log "[blocked] $1 ($label)"
             SKIPPED=$((SKIPPED + 1))
             return
