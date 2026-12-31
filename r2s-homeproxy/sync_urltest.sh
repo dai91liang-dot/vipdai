@@ -1,5 +1,14 @@
 #!/bin/sh
-# sync_urltest.sh v9.13 (v9.12 + minimum group size 3)
+# sync_urltest.sh v9.14 (v9.13 + permanent Altare backup seat)
+# v9.14 vs v9.13: node labelled Altare-SG-CF always holds a
+# group seat (group may reach TOP_N+1). Airport nodes collapse
+# together at evening peak (2026-12-29/30 21:35-22:37 ok=0,
+# all 0-2 Mbps) and Altare, verified end-to-end 2026-12-29,
+# never entered the group: probe only tests group members so
+# it had no score, and airport-first excluded it. urlTest
+# picks by latency, so daytime it stays unused while airport
+# latency is lower; at peak it takes over. Xinshoucun Asia
+# free nodes were tried 2026-12-31: 7 tested, all dead.
 # v9.13 vs v9.12: group holds at least 3 nodes. The v9.9
 # no-filler rule could shrink the group to 1 airport node;
 # 2026-12-29 evening that single SJC node fell to 0.9 Mbps
@@ -495,6 +504,19 @@ $SPD $n"
                 log "[prune] min-group fill (any): $LBL"
             done
         fi
+        TOP_LIST="$(echo $TOP_LIST)"
+        # v9.14 permanent Altare backup seat
+        for n in $NODE_LIST; do
+            LBL=$(uci -q get $CONFIG.$n.label)
+            if [ "$LBL" = "Altare-SG-CF" ]; then
+                case " $TOP_LIST " in
+                    *" $n "*) ;;
+                    *) TOP_LIST="$TOP_LIST $n"
+                       log "[prune] backup seat: Altare-SG-CF" ;;
+                esac
+                break
+            fi
+        done
         TOP_LIST="$(echo $TOP_LIST)"
         if [ -n "$TOP_LIST" ]; then
             KEPT=$(echo $TOP_LIST | wc -w)
